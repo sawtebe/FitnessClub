@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+fitness.db
+fitness.db-shm
+fitness.db-wal

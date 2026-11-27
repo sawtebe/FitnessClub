@@ -1,0 +1,26 @@
+<Window x:Class="FitnessClub.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:FitnessClub.ViewModels"
+        xmlns:v="clr-namespace:FitnessClub.Views"
+        Title="Фитнес-клуб" Height="560" Width="900" WindowStartupLocation="CenterScreen">
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:ClientsViewModel}"><v:ClientsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TrainersViewModel}"><v:TrainersView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:WorkoutsViewModel}"><v:WorkoutsView/></DataTemplate>
+        <Style TargetType="Button"><Setter Property="Margin" Value="4"/><Setter Property="Padding" Value="10,4"/></Style>
+        <Style TargetType="TextBox"><Setter Property="Margin" Value="4"/><Setter Property="MinWidth" Value="120"/></Style>
+        <Style TargetType="ComboBox"><Setter Property="Margin" Value="4"/><Setter Property="MinWidth" Value="140"/></Style>
+    </Window.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Background="#EEE">
+            <Button Content="Клиенты и абонементы" Command="{Binding ShowClients}"/>
+            <Button Content="Тренеры" Command="{Binding ShowTrainers}"/>
+            <Button Content="Расписание и запись" Command="{Binding ShowWorkouts}"/>
+        </StackPanel>
+        <ContentControl Content="{Binding Nav.Current}" Margin="8"/>
+    </DockPanel>
+</Window>

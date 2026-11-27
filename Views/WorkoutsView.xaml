@@ -1,0 +1,27 @@
+<UserControl x:Class="FitnessClub.Views.WorkoutsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBox Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" ToolTip="Название занятия"/>
+            <ComboBox ItemsSource="{Binding Trainers}" DisplayMemberPath="FullName" SelectedItem="{Binding SelectedTrainer}"/>
+            <DatePicker SelectedDate="{Binding NewDate}" Margin="4"/>
+            <TextBox Text="{Binding NewTime}" MinWidth="50" ToolTip="Время ЧЧ:ММ"/>
+            <TextBox Text="{Binding NewCapacity}" MinWidth="40" ToolTip="Мест"/>
+            <Button Content="Добавить занятие" Command="{Binding AddCommand}"/>
+            <Button Content="Удалить" Command="{Binding DeleteCommand}"/>
+        </WrapPanel>
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBlock Text="Записать клиента:" VerticalAlignment="Center" Margin="4"/>
+            <ComboBox ItemsSource="{Binding Clients}" DisplayMemberPath="FullName" SelectedItem="{Binding SelectedClient}"/>
+            <Button Content="Записать на выбранное занятие" Command="{Binding BookCommand}"/>
+        </WrapPanel>
+        <ListBox DockPanel.Dock="Right" Width="220" ItemsSource="{Binding Participants}"/>
+        <DataGrid ItemsSource="{Binding Workouts}" SelectedItem="{Binding Selected}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Занятие" Binding="{Binding Display}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

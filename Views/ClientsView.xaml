@@ -1,0 +1,25 @@
+<UserControl x:Class="FitnessClub.Views.ClientsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="ФИО"/>
+            <TextBox Text="{Binding NewPhone}" ToolTip="Телефон"/>
+            <Button Content="Добавить клиента" Command="{Binding AddCommand}"/>
+            <Button Content="Удалить" Command="{Binding DeleteCommand}"/>
+        </WrapPanel>
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBlock Text="Продать абонемент:" VerticalAlignment="Center" Margin="4"/>
+            <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"/>
+            <Button Content="Оформить" Command="{Binding SellCommand}"/>
+        </WrapPanel>
+        <DataGrid ItemsSource="{Binding Clients}" SelectedItem="{Binding Selected}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="*"/>
+                <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" Width="150"/>
+                <DataGridTextColumn Header="Абонемент" Binding="{Binding MembershipInfo}" Width="250"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>
