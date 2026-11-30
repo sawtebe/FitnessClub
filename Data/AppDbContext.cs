@@ -1,3 +1,4 @@
+using System.IO;
 using FitnessClub.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,6 +6,15 @@ namespace FitnessClub.Data;
 
 public class AppDbContext : DbContext
 {
+    // Файл БД всегда лежит рядом со сборкой приложения, независимо от текущего каталога.
+    // Путь одинаков и для запущенного приложения, и для команд dotnet ef.
+    public static string DatabasePath => Path.Combine(
+        Path.GetDirectoryName(typeof(AppDbContext).Assembly.Location)!, "fitness.db");
+
+    public AppDbContext() { }
+
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Trainer> Trainers => Set<Trainer>();
     public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
@@ -12,8 +22,11 @@ public class AppDbContext : DbContext
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<Booking> Bookings => Set<Booking>();
 
-    protected override void OnConfiguring(DbContextOptionsBuilder o) =>
-        o.UseSqlite("Data Source=fitness.db");
+    protected override void OnConfiguring(DbContextOptionsBuilder o)
+    {
+        if (!o.IsConfigured)
+            o.UseSqlite($"Data Source={DatabasePath}");
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {

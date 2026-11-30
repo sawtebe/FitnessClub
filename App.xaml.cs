@@ -8,9 +8,21 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Автомиграция: БД создаётся/обновляется до последней миграции при каждом запуске
-        using (var db = new AppDbContext())
+        // Автомиграция: при каждом запуске БД создаётся/обновляется до последней миграции
+        try
+        {
+            using var db = new AppDbContext();
             db.Database.Migrate();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Не удалось подготовить базу данных:\n{ex.Message}",
+                "Ошибка запуска", MessageBoxButton.OK, MessageBoxImage.Error);
+            StartupUri = null; // не открывать главное окно, если БД недоступна
+            Shutdown(1);
+            return;
+        }
+
         base.OnStartup(e);
     }
 }
