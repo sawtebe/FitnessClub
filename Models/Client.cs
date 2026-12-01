@@ -10,7 +10,28 @@ public class Client
     public List<Booking> Bookings { get; set; } = new();
 
     public Membership? ActiveMembership =>
-        Memberships.OrderByDescending(m => m.EndDate).FirstOrDefault(m => m.EndDate >= DateTime.Today);
+        Memberships
+            .Where(m => m.StartDate.Date <= DateTime.Today && m.EndDate.Date >= DateTime.Today)
+            .OrderByDescending(m => m.EndDate)
+            .FirstOrDefault();
+
+    public bool HasActiveMembership => ActiveMembership != null;
+
     public string MembershipInfo => ActiveMembership is { } m
-        ? $"{m.MembershipType?.Name} до {m.EndDate:dd.MM.yyyy}" : "нет абонемента";
+        ? $"{m.MembershipType?.Name ?? "Абонемент"} до {m.EndDate:dd.MM.yyyy}"
+        : "нет абонемента";
+
+    public string MembershipStatusText =>
+        HasActiveMembership ? "Активен" : Memberships.Count > 0 ? "Истёк" : "Нет абонемента";
+
+    public string Initials
+    {
+        get
+        {
+            var parts = FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            if (parts.Length == 1) return parts[0][..1].ToUpper();
+            return $"{parts[0][0]}{parts[1][0]}".ToUpper();
+        }
+    }
 }

@@ -14,5 +14,12 @@ public sealed class NavigationService : ObservableObject
         get => _current;
         private set => Set(ref _current, value);
     }
-    public void NavigateTo(ObservableObject vm) => Current = vm;
+
+    public void NavigateTo(ObservableObject vm)
+    {
+        Current = vm;
+        (vm as INavigationAware)?.OnNavigatedTo();
+    }
+
+    public void NavigateTo<T>() where T : ObservableObject, new() => NavigateTo(new T());
 }

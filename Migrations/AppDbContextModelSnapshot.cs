@@ -76,6 +76,9 @@ namespace FitnessClub.Migrations
                     b.Property<int>("MembershipTypeId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double>("PricePaid")
+                        .HasColumnType("REAL");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("TEXT");
 

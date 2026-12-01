@@ -32,6 +32,7 @@ public class AppDbContext : DbContext
     {
         b.Entity<Booking>().HasIndex(x => new { x.ClientId, x.WorkoutId }).IsUnique();
         b.Entity<MembershipType>().Property(x => x.Price).HasConversion<double>();
+        b.Entity<Membership>().Property(x => x.PricePaid).HasConversion<double>();
 
         // Начальные данные (seed)
         b.Entity<MembershipType>().HasData(
