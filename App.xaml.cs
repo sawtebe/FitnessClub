@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Markup;
 using FitnessClub.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +10,8 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        ConfigureCulture();
+
         // Автомиграция: при каждом запуске БД создаётся/обновляется до последней миграции
         try
         {
@@ -24,5 +28,15 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
+    }
+
+    private static void ConfigureCulture()
+    {
+        var culture = new CultureInfo("ru-RU");
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
     }
 }
