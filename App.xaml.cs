@@ -17,6 +17,8 @@ public partial class App : Application
         {
             using var db = new AppDbContext();
             db.Database.Migrate();
+            if (!db.Clients.Any())
+                DemoDataSeeder.Seed(db);
         }
         catch (Exception ex)
         {

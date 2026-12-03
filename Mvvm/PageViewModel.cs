@@ -29,6 +29,12 @@ public abstract class PageViewModel : ObservableObject
         StatusMessage = message;
     }
 
+    protected void ClearStatus()
+    {
+        StatusIsError = false;
+        StatusMessage = "";
+    }
+
     protected bool TryExecute(Action action, string errorPrefix)
     {
         try

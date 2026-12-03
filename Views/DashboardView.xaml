@@ -1,0 +1,167 @@
+<UserControl x:Class="FitnessClub.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+
+            <Grid Margin="0,0,0,18">
+                <StackPanel>
+                    <TextBlock Text="Главная" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Ключевые показатели клуба и ближайшие события" Style="{StaticResource PageSubtitle}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="Клиенты" Style="{StaticResource SecondaryButton}" Command="{Binding OpenClientsCommand}" Margin="0,0,8,0"/>
+                    <Button Content="Расписание" Style="{StaticResource SecondaryButton}" Command="{Binding OpenScheduleCommand}" Margin="0,0,8,0"/>
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding RefreshCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Обновить"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Stats}" Margin="0,0,-12,18">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource CardLabel}"/>
+                                    <TextBlock Text="{Binding Value}" Style="{StaticResource CardValue}" Margin="0,6,0,3"/>
+                                    <TextBlock Text="{Binding Caption}" Style="{StaticResource HintText}"/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="44" Height="44" CornerRadius="12"
+                                        Background="{Binding AccentLight}" VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                               Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.35*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Все занятия" Style="{StaticResource GhostButton}"
+                                    Command="{Binding OpenScheduleCommand}"/>
+                            <TextBlock Text="Ближайшие занятия" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <ItemsControl ItemsSource="{Binding UpcomingWorkouts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="56"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="52" Height="48" CornerRadius="10" Background="{StaticResource PrimaryLightBrush}">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DateText}" FontSize="10.5" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding TimeText}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding TrainerName}" Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Style="{StaticResource Badge}" Background="{StaticResource SoftBackgroundBrush}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding PlacesText}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel Visibility="{Binding HasUpcoming, Converter={StaticResource InverseBoolToVis}}" Margin="0,24" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource BorderBrush}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Ближайших занятий нет" Style="{StaticResource MutedText}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Истекают абонементы" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding ExpiringMemberships}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource Avatar}" Width="34" Height="34" CornerRadius="17">
+                                            <TextBlock Text="{Binding Client.Initials}" FontSize="11" FontWeight="Bold"
+                                                       Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ClientName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding TypeName}" Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                            <TextBlock Text="{Binding EndDate, StringFormat=dd.MM.yyyy}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right"/>
+                                            <Border Style="{StaticResource Badge}" Background="{StaticResource WarningLightBrush}" Padding="7,2" Margin="0,3,0,0">
+                                                <TextBlock Text="{Binding DaysLeft, StringFormat={}{0} дн.}" FontSize="10.5" Foreground="{StaticResource WarningBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel Visibility="{Binding HasExpiring, Converter={StaticResource InverseBoolToVis}}" Margin="0,24" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="{StaticResource BorderBrush}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Нет абонементов к продлению" Style="{StaticResource MutedText}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock DockPanel.Dock="Left" Text="Загрузка на неделю" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Right" Text="количество записей на занятия" Style="{StaticResource HintText}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding WeekLoad}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel HorizontalAlignment="Center" Margin="0,4">
+                                    <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center"/>
+                                    <Grid Height="82">
+                                        <Rectangle Height="{Binding BarHeight}" Width="24" RadiusX="5" RadiusY="5"
+                                                   Fill="{StaticResource PrimaryBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding DayName}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                    <TextBlock Text="{Binding DateText}" FontSize="10" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
