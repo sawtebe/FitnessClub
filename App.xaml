@@ -11,6 +11,7 @@
 
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
+            <conv:EmptyStringToVisibilityConverter x:Key="EmptyStringToVis"/>
             <conv:PageToBoolConverter x:Key="PageToBool"/>
         </ResourceDictionary>
     </Application.Resources>

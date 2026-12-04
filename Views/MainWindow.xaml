@@ -55,7 +55,7 @@
                     <TextBlock Text="НАВИГАЦИЯ" Foreground="{StaticResource SidebarMutedBrush}" FontSize="10"
                                FontWeight="SemiBold" Margin="10,8,0,8"/>
 
-                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav"
+                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav" AutomationProperties.Name="Главная"
                                  Command="{Binding ShowDashboard}"
                                  IsChecked="{Binding Nav.Current, Converter={StaticResource PageToBool}, ConverterParameter=DashboardViewModel, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
@@ -64,7 +64,7 @@
                         </StackPanel>
                     </RadioButton>
 
-                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav"
+                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav" AutomationProperties.Name="Клиенты"
                                  Command="{Binding ShowClients}"
                                  IsChecked="{Binding Nav.Current, Converter={StaticResource PageToBool}, ConverterParameter=ClientsViewModel, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
@@ -73,7 +73,7 @@
                         </StackPanel>
                     </RadioButton>
 
-                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav"
+                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav" AutomationProperties.Name="Тренеры"
                                  Command="{Binding ShowTrainers}"
                                  IsChecked="{Binding Nav.Current, Converter={StaticResource PageToBool}, ConverterParameter=TrainersViewModel, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
@@ -82,7 +82,7 @@
                         </StackPanel>
                     </RadioButton>
 
-                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav"
+                    <RadioButton Style="{StaticResource NavRadioButton}" GroupName="MainNav" AutomationProperties.Name="Расписание"
                                  Command="{Binding ShowWorkouts}"
                                  IsChecked="{Binding Nav.Current, Converter={StaticResource PageToBool}, ConverterParameter=WorkoutsViewModel, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
