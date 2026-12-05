@@ -9,6 +9,8 @@ public class Trainer
 
     public int WorkoutsCount => Workouts.Count;
 
+    public override string ToString() => FullName;
+
     public string Initials
     {
         get
