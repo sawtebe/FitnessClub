@@ -1,27 +1,294 @@
 <UserControl x:Class="FitnessClub.Views.WorkoutsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DockPanel>
-        <WrapPanel DockPanel.Dock="Top">
-            <TextBox Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" ToolTip="Название занятия"/>
-            <ComboBox ItemsSource="{Binding Trainers}" DisplayMemberPath="FullName" SelectedItem="{Binding SelectedTrainer}"/>
-            <DatePicker SelectedDate="{Binding NewDate}" Margin="4"/>
-            <TextBox Text="{Binding NewTime}" MinWidth="50" ToolTip="Время ЧЧ:ММ"/>
-            <TextBox Text="{Binding NewCapacity}" MinWidth="40" ToolTip="Мест"/>
-            <Button Content="Добавить занятие" Command="{Binding AddCommand}"/>
-            <Button Content="Удалить" Command="{Binding DeleteCommand}"/>
-        </WrapPanel>
-        <WrapPanel DockPanel.Dock="Top">
-            <TextBlock Text="Записать клиента:" VerticalAlignment="Center" Margin="4"/>
-            <ComboBox ItemsSource="{Binding Clients}" DisplayMemberPath="FullName" SelectedItem="{Binding SelectedClient}"/>
-            <Button Content="Записать на выбранное занятие" Command="{Binding BookCommand}"/>
-        </WrapPanel>
-        <ListBox DockPanel.Dock="Right" Width="220" ItemsSource="{Binding Participants}"/>
-        <DataGrid ItemsSource="{Binding Workouts}" SelectedItem="{Binding Selected}"
-                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Занятие" Binding="{Binding Display}" Width="*"/>
-            </DataGrid.Columns>
-        </DataGrid>
-    </DockPanel>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:FitnessClub.Views.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Расписание" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="Занятия клуба, запись клиентов и загрузка групп" Style="{StaticResource PageSubtitle}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Обновить"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding NewWorkoutCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Новое занятие"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="400"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" Margin="0,0,18,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="200"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid>
+                        <TextBox Style="{StaticResource SearchTextBox}"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                                   Margin="13,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                        <TextBlock Text="Поиск по названию или тренеру" FontSize="12" Foreground="{StaticResource MutedTextBrush}"
+                                   VerticalAlignment="Center" Margin="35,0,0,0" IsHitTestVisible="False"
+                                   Visibility="{Binding SearchText, Converter={StaticResource EmptyStringToVis}}"/>
+                    </Grid>
+                    <ComboBox Grid.Column="1" Style="{StaticResource AppComboBox}" Margin="12,0,0,0"
+                              ItemsSource="{Binding PeriodFilters}" SelectedItem="{Binding PeriodFilter}"/>
+                </Grid>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="8">
+                    <Grid>
+                        <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding WorkoutsView}"
+                                  SelectedItem="{Binding Selected, Mode=TwoWay}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Когда" Width="125">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DateText}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"/>
+                                                <TextBlock Text="{Binding TimeText}" FontSize="13" FontWeight="Bold" Margin="0,1,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Занятие" Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding TrainerName}" FontSize="11"
+                                                           Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Запись" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Badge}" Background="{StaticResource SoftBackgroundBrush}">
+                                                <TextBlock Text="{Binding PlacesText}" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource MutedTextBrush}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Статус" Width="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                        <Setter Property="Background" Value="{StaticResource SoftBackgroundBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusText}" Value="Открыта запись">
+                                                                <Setter Property="Background" Value="{StaticResource SuccessLightBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusText}" Value="Мест нет">
+                                                                <Setter Property="Background" Value="{StaticResource DangerLightBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StatusText}" Value="Открыта запись">
+                                                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StatusText}" Value="Мест нет">
+                                                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Visibility="{Binding IsListEmpty, Converter={StaticResource BoolToVis}}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="36"
+                                       Foreground="{StaticResource BorderBrush}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Занятия не найдены" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                            <TextBlock Text="Измените фильтр или добавьте новое занятие" Style="{StaticResource HintText}"
+                                       HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}">
+                        <StackPanel Margin="0,28">
+                            <Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource PrimaryLightBrush}" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="24"
+                                           Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="Выберите занятие" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                            <TextBlock Text="Редактирование и запись клиентов появятся здесь" Style="{StaticResource HintText}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" Margin="24,5,24,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                            Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;"
+                                        Command="{Binding CancelEditCommand}" ToolTip="Закрыть"/>
+                                <TextBlock Text="{Binding EditorTitle}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <TextBlock Text="Название" Style="{StaticResource FieldLabel}" Margin="0,8,0,5"/>
+                            <TextBox Style="{StaticResource AppTextBox}"
+                                     Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}"/>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="92"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Тренер" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox Style="{StaticResource AppComboBox}" ItemsSource="{Binding Trainers}"
+                                              SelectedItem="{Binding EditTrainer}" DisplayMemberPath="FullName"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock Text="Мест" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource AppTextBox}"
+                                             Text="{Binding EditCapacity, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="100"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Дата" Style="{StaticResource FieldLabel}"/>
+                                    <DatePicker Style="{StaticResource AppDatePicker}" SelectedDate="{Binding EditDate}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock Text="Время" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Style="{StaticResource AppTextBox}"
+                                             Text="{Binding EditTime, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Удалить" Style="{StaticResource DangerButton}"
+                                        Command="{Binding DeleteWorkoutCommand}" HorizontalAlignment="Left"
+                                        Visibility="{Binding HasSelectedWorkout, Converter={StaticResource BoolToVis}}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Отмена" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding CancelEditCommand}" Margin="0,0,8,0"/>
+                                    <Button Content="Сохранить" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding SaveWorkoutCommand}"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}"
+                            Visibility="{Binding ShowParticipants, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{StaticResource PrimaryLightBrush}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Selected.PlacesText}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryBrush}"/>
+                                </Border>
+                                <TextBlock Text="Записанные клиенты" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ProgressBar Style="{StaticResource AppProgressBar}" Value="{Binding Selected.OccupancyPercent, Mode=OneWay}" Margin="0,4,0,10"/>
+
+                            <ComboBox Style="{StaticResource AppComboBox}" ItemsSource="{Binding Clients}"
+                                      SelectedItem="{Binding SelectedClient}" DisplayMemberPath="FullName"
+                                      AutomationProperties.Name="Клиент для записи"/>
+                            <Button Content="Записать клиента" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding BookClientCommand}" Margin="0,8,0,0"/>
+                            <TextBlock Text="{Binding BookingHint}" Style="{StaticResource HintText}" Margin="0,6,0,0"/>
+
+                            <Border Style="{StaticResource Divider}"/>
+
+                            <ItemsControl ItemsSource="{Binding Participants}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource SoftBackgroundBrush}" CornerRadius="8" Padding="10" Margin="0,3">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Style="{StaticResource Avatar}" Width="30" Height="30" CornerRadius="15">
+                                                    <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="Bold"
+                                                               Foreground="{StaticResource PrimaryBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FullName}" FontSize="12" FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Phone}" Style="{StaticResource HintText}" Margin="0,1,0,0"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE711;"
+                                                        ToolTip="Отменить запись" VerticalAlignment="Center"
+                                                        Command="{Binding DataContext.CancelBookingCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Пока никто не записан" Style="{StaticResource MutedText}" Margin="0,12,0,4"
+                                       HorizontalAlignment="Center"
+                                       Visibility="{Binding HasParticipants, Converter={StaticResource InverseBoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <controls:StatusBanner Grid.Row="2" Margin="0,12,0,0"
+                               Message="{Binding StatusMessage}" IsError="{Binding StatusIsError}"
+                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}"/>
+    </Grid>
 </UserControl>

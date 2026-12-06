@@ -1,105 +1,468 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Input;
 using FitnessClub.Data;
 using FitnessClub.Models;
 using FitnessClub.Mvvm;
+using FitnessClub.Patterns;
+
 namespace FitnessClub.ViewModels;
 
-public class WorkoutsViewModel : ObservableObject
+public class WorkoutsViewModel : PageViewModel, INavigationAware
 {
-    public ObservableCollection<Workout> Workouts { get; } = new();
+    public ObservableCollection<Workout> AllWorkouts { get; } = new();
+    public ICollectionView WorkoutsView { get; }
     public ObservableCollection<Trainer> Trainers { get; } = new();
     public ObservableCollection<Client> Clients { get; } = new();
-    public ObservableCollection<string> Participants { get; } = new();
+    public ObservableCollection<ParticipantItem> Participants { get; } = new();
+    public ObservableCollection<string> PeriodFilters { get; } = new()
+    {
+        "Все", "Сегодня", "Предстоящие", "Прошедшие"
+    };
 
     private Workout? _selected;
     public Workout? Selected
     {
         get => _selected;
-        set { if (Set(ref _selected, value)) LoadParticipants(); }
-    }
-    private Client? _client;
-    public Client? SelectedClient { get => _client; set => Set(ref _client, value); }
-    private Trainer? _trainer;
-    public Trainer? SelectedTrainer { get => _trainer; set => Set(ref _trainer, value); }
-
-    private string _title = "";
-    public string NewTitle { get => _title; set => Set(ref _title, value); }
-    private DateTime _date = DateTime.Today;
-    public DateTime NewDate { get => _date; set => Set(ref _date, value); }
-    private string _time = "18:00";
-    public string NewTime { get => _time; set => Set(ref _time, value); }
-    private int _cap = 10;
-    public int NewCapacity { get => _cap; set => Set(ref _cap, value); }
-
-    public ICommand AddCommand { get; }
-    public ICommand DeleteCommand { get; }
-    public ICommand BookCommand { get; }
-
-    public WorkoutsViewModel()
-    {
-        AddCommand = new RelayCommand(_ => Add(),
-            _ => !string.IsNullOrWhiteSpace(NewTitle) && SelectedTrainer != null && NewCapacity > 0);
-        DeleteCommand = new RelayCommand(_ => Delete(), _ => Selected != null);
-        BookCommand = new RelayCommand(_ => Book(), _ => Selected != null && SelectedClient != null);
-        Load();
-    }
-
-    private void Load()
-    {
-        using var uow = new UnitOfWork();
-        Workouts.Clear(); Trainers.Clear(); Clients.Clear();
-        foreach (var t in uow.Trainers.GetAll()) Trainers.Add(t);
-        foreach (var c in uow.Clients.GetAll()) Clients.Add(c);
-        foreach (var w in uow.Workouts.GetAll(w => w.Bookings).OrderBy(w => w.StartTime))
+        set
         {
-            w.Trainer = Trainers.FirstOrDefault(t => t.Id == w.TrainerId);
-            Workouts.Add(w);
+            if (ReferenceEquals(_selected, value)) return;
+            _selected = value;
+            if (value != null)
+            {
+                IsNewWorkout = false;
+                IsEditing = true;
+                EditTitle = value.Title;
+                EditTrainer = Trainers.FirstOrDefault(t => t.Id == value.TrainerId);
+                EditDate = value.StartTime.Date;
+                EditTime = value.StartTime.ToString("HH:mm");
+                EditCapacity = value.Capacity.ToString();
+                LoadParticipants(value);
+            }
+            OnPropertyChanged(nameof(HasSelectedWorkout));
+            OnPropertyChanged(nameof(ShowParticipants));
+            OnPropertyChanged(nameof(CanBook));
+            OnPropertyChanged(nameof(BookingHint));
+            OnPropertyChanged(nameof(EditorTitle));
+            OnPropertyChanged(nameof(Selected));
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 
-    private void LoadParticipants()
+    private Client? _selectedClient;
+    public Client? SelectedClient
+    {
+        get => _selectedClient;
+        set => Set(ref _selectedClient, value);
+    }
+
+    private Trainer? _editTrainer;
+    public Trainer? EditTrainer
+    {
+        get => _editTrainer;
+        set => Set(ref _editTrainer, value);
+    }
+
+    private string _editTitle = "";
+    public string EditTitle
+    {
+        get => _editTitle;
+        set => Set(ref _editTitle, value);
+    }
+
+    private DateTime? _editDate = DateTime.Today;
+    public DateTime? EditDate
+    {
+        get => _editDate;
+        set => Set(ref _editDate, value);
+    }
+
+    private string _editTime = "18:00";
+    public string EditTime
+    {
+        get => _editTime;
+        set => Set(ref _editTime, value);
+    }
+
+    private string _editCapacity = "10";
+    public string EditCapacity
+    {
+        get => _editCapacity;
+        set => Set(ref _editCapacity, value);
+    }
+
+    private string _searchText = "";
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (Set(ref _searchText, value)) RefreshFilter();
+        }
+    }
+
+    private string _periodFilter = "Все";
+    public string PeriodFilter
+    {
+        get => _periodFilter;
+        set
+        {
+            if (Set(ref _periodFilter, value)) RefreshFilter();
+        }
+    }
+
+    private bool _isEditing;
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set => Set(ref _isEditing, value);
+    }
+
+    private bool _isNewWorkout;
+    public bool IsNewWorkout
+    {
+        get => _isNewWorkout;
+        set
+        {
+            if (!Set(ref _isNewWorkout, value)) return;
+            OnPropertyChanged(nameof(EditorTitle));
+            OnPropertyChanged(nameof(ShowParticipants));
+        }
+    }
+
+    public bool HasSelectedWorkout => Selected != null;
+    public bool ShowParticipants => Selected != null && !IsNewWorkout;
+    public bool HasParticipants => Participants.Count > 0;
+    public bool IsListEmpty => WorkoutsView.IsEmpty;
+    public string EditorTitle => IsNewWorkout ? "Новое занятие" : "Редактирование занятия";
+
+    public bool CanBook => Selected != null && !Selected.IsPast && !Selected.IsFull;
+
+    public string BookingHint => Selected == null
+        ? ""
+        : Selected.IsPast
+            ? "Занятие завершено — запись закрыта"
+            : Selected.IsFull
+                ? "Свободных мест нет"
+                : "У клиента должен быть абонемент, действующий на дату занятия";
+
+    public ICommand RefreshCommand { get; }
+    public ICommand NewWorkoutCommand { get; }
+    public ICommand SaveWorkoutCommand { get; }
+    public ICommand CancelEditCommand { get; }
+    public ICommand DeleteWorkoutCommand { get; }
+    public ICommand BookClientCommand { get; }
+    public ICommand CancelBookingCommand { get; }
+
+    public WorkoutsViewModel()
+    {
+        WorkoutsView = CollectionViewSource.GetDefaultView(AllWorkouts);
+        WorkoutsView.Filter = FilterWorkout;
+
+        RefreshCommand = new RelayCommand(_ =>
+        {
+            Load();
+            SetStatus("Расписание обновлено");
+        });
+        NewWorkoutCommand = new RelayCommand(_ => StartNewWorkout());
+        SaveWorkoutCommand = new RelayCommand(_ => SaveWorkout());
+        CancelEditCommand = new RelayCommand(_ => CancelEdit());
+        DeleteWorkoutCommand = new RelayCommand(_ => DeleteWorkout(), _ => Selected != null);
+        BookClientCommand = new RelayCommand(_ => BookClient(), _ => CanBook);
+        CancelBookingCommand = new RelayCommand<ParticipantItem>(CancelBooking);
+    }
+
+    public void OnNavigatedTo() => Load();
+
+    private void Load(int? selectId = null, bool keepSelection = true)
+    {
+        TryExecute(() =>
+        {
+            using var uow = new UnitOfWork();
+            var workouts = uow.Workouts.GetAll(w => w.Trainer!, w => w.Bookings).ToList();
+            var trainers = uow.Trainers.GetAll().OrderBy(t => t.FullName).ToList();
+            var clients = uow.Clients.GetAll(c => c.Memberships).OrderBy(c => c.FullName).ToList();
+
+            var keepWorkoutId = selectId ?? (keepSelection ? Selected?.Id : null);
+            var keepTrainerId = EditTrainer?.Id;
+            var keepClientId = SelectedClient?.Id;
+
+            var ordered = workouts.Where(w => w.StartTime >= DateTime.Now).OrderBy(w => w.StartTime)
+                .Concat(workouts.Where(w => w.StartTime < DateTime.Now).OrderByDescending(w => w.StartTime))
+                .ToList();
+
+            AllWorkouts.Clear();
+            foreach (var w in ordered) AllWorkouts.Add(w);
+
+            Trainers.Clear();
+            foreach (var t in trainers) Trainers.Add(t);
+
+            Clients.Clear();
+            foreach (var c in clients) Clients.Add(c);
+
+            if (keepTrainerId is int trainerId)
+                EditTrainer = Trainers.FirstOrDefault(t => t.Id == trainerId) ?? Trainers.FirstOrDefault();
+            if (keepClientId is int clientId)
+                SelectedClient = Clients.FirstOrDefault(c => c.Id == clientId);
+
+            RefreshFilter();
+            if (keepWorkoutId is int workoutId) SelectById(workoutId);
+            else if (!IsNewWorkout && Selected != null) Selected = null;
+        }, "Не удалось загрузить расписание");
+    }
+
+    private void SelectById(int id)
+    {
+        var workout = AllWorkouts.FirstOrDefault(w => w.Id == id);
+        if (workout != null) Selected = workout;
+    }
+
+    private void LoadParticipants(Workout workout)
     {
         Participants.Clear();
-        if (Selected == null) return;
-        foreach (var b in Selected.Bookings)
-            Participants.Add(Clients.FirstOrDefault(c => c.Id == b.ClientId)?.FullName ?? "?");
-    }
-
-    private void Add()
-    {
-        if (!TimeSpan.TryParse(NewTime, out var ts)) { MessageBox.Show("Время в формате ЧЧ:ММ"); return; }
-        using var uow = new UnitOfWork();
-        uow.Workouts.Add(new Workout
+        var lookup = Clients.ToDictionary(c => c.Id);
+        foreach (var booking in workout.Bookings.OrderBy(b => b.Id))
         {
-            Title = NewTitle.Trim(), TrainerId = SelectedTrainer!.Id,
-            StartTime = NewDate.Date + ts, Capacity = NewCapacity
-        });
-        uow.Save(); NewTitle = ""; Load();
+            if (!lookup.TryGetValue(booking.ClientId, out var client)) continue;
+            Participants.Add(new ParticipantItem
+            {
+                BookingId = booking.Id,
+                ClientId = client.Id,
+                FullName = client.FullName,
+                Phone = client.Phone,
+                Initials = client.Initials
+            });
+        }
+        OnPropertyChanged(nameof(HasParticipants));
     }
 
-    private void Delete()
+    private void StartNewWorkout()
     {
-        using var uow = new UnitOfWork();
-        var w = uow.Workouts.GetAll().First(x => x.Id == Selected!.Id);
-        uow.Workouts.Remove(w);
-        uow.Save(); Load();
+        IsNewWorkout = true;
+        IsEditing = true;
+        Selected = null;
+        EditTitle = "";
+        EditTrainer = Trainers.FirstOrDefault();
+        EditDate = DateTime.Today;
+        EditTime = "18:00";
+        EditCapacity = "10";
+        SelectedClient = null;
+        Participants.Clear();
+        OnPropertyChanged(nameof(HasParticipants));
+        ClearStatus();
     }
 
-    private void Book()
+    private void SaveWorkout()
     {
-        using var uow = new UnitOfWork();
-        var clientId = SelectedClient!.Id;
-        var workoutId = Selected!.Id;
-        var w = uow.Workouts.GetAll(x => x.Bookings).First(x => x.Id == workoutId);
-        if (w.Bookings.Count >= w.Capacity) { MessageBox.Show("Мест нет"); return; }
-        if (w.Bookings.Any(b => b.ClientId == clientId)) { MessageBox.Show("Клиент уже записан"); return; }
-        var hasActive = uow.Memberships.GetAll()
-            .Any(m => m.ClientId == clientId && m.StartDate <= w.StartTime.Date && m.EndDate >= w.StartTime.Date);
-        if (!hasActive) { MessageBox.Show("У клиента нет действующего абонемента на эту дату"); return; }
-        uow.Bookings.Add(new Booking { ClientId = clientId, WorkoutId = workoutId });
-        uow.Save();
-        Load();
+        if (string.IsNullOrWhiteSpace(EditTitle))
+        {
+            SetStatus("Укажите название занятия", true);
+            return;
+        }
+        if (EditTrainer == null)
+        {
+            SetStatus("Выберите тренера", true);
+            return;
+        }
+        if (EditDate == null)
+        {
+            SetStatus("Укажите дату занятия", true);
+            return;
+        }
+        if (!TimeSpan.TryParse(EditTime.Trim(), out var time) || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+        {
+            SetStatus("Время должно быть в формате ЧЧ:ММ", true);
+            return;
+        }
+        if (!int.TryParse(EditCapacity.Trim(), out var capacity) || capacity < 1 || capacity > 200)
+        {
+            SetStatus("Количество мест должно быть от 1 до 200", true);
+            return;
+        }
+        if (!IsNewWorkout && Selected != null && capacity < Selected.BookedCount)
+        {
+            SetStatus($"Нельзя уменьшить число мест ниже числа записанных ({Selected.BookedCount})", true);
+            return;
+        }
+
+        var start = EditDate.Value.Date + time;
+        var trainerId = EditTrainer.Id;
+        var id = 0;
+
+        var ok = TryExecute(() =>
+        {
+            using var uow = new UnitOfWork();
+            if (IsNewWorkout)
+            {
+                var workout = new Workout
+                {
+                    Title = EditTitle.Trim(),
+                    TrainerId = trainerId,
+                    StartTime = start,
+                    Capacity = capacity
+                };
+                uow.Workouts.Add(workout);
+                uow.Save();
+                id = workout.Id;
+            }
+            else
+            {
+                if (Selected == null)
+                    throw new InvalidOperationException("Занятие не выбрано");
+                var workout = uow.Workouts.GetAll().First(x => x.Id == Selected.Id);
+                workout.Title = EditTitle.Trim();
+                workout.TrainerId = trainerId;
+                workout.StartTime = start;
+                workout.Capacity = capacity;
+                uow.Save();
+                id = workout.Id;
+            }
+        }, "Не удалось сохранить занятие");
+
+        if (!ok) return;
+        IsNewWorkout = false;
+        IsEditing = true;
+        Load(id);
+        SetStatus("Занятие сохранено");
+    }
+
+    private void CancelEdit()
+    {
+        IsEditing = false;
+        IsNewWorkout = false;
+        Selected = null;
+        EditTitle = "";
+        EditTrainer = null;
+        EditDate = DateTime.Today;
+        EditTime = "18:00";
+        EditCapacity = "10";
+        Participants.Clear();
+        OnPropertyChanged(nameof(HasParticipants));
+        ClearStatus();
+    }
+
+    private void DeleteWorkout()
+    {
+        if (Selected == null) return;
+        var title = Selected.Title;
+        var date = Selected.StartTime.ToString("dd.MM.yyyy HH:mm");
+        if (MessageBox.Show($"Удалить занятие «{title}» ({date})?\nВсе записи клиентов будут удалены.",
+                "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var ok = TryExecute(() =>
+        {
+            using var uow = new UnitOfWork();
+            var workout = uow.Workouts.GetAll().First(x => x.Id == Selected.Id);
+            uow.Workouts.Remove(workout);
+            uow.Save();
+        }, "Не удалось удалить занятие");
+
+        if (!ok) return;
+        IsEditing = false;
+        IsNewWorkout = false;
+        Selected = null;
+        Participants.Clear();
+        OnPropertyChanged(nameof(HasParticipants));
+        Load(keepSelection: false);
+        SetStatus("Занятие удалено");
+    }
+
+    private void BookClient()
+    {
+        if (Selected == null)
+        {
+            SetStatus("Выберите занятие", true);
+            return;
+        }
+        if (SelectedClient == null)
+        {
+            SetStatus("Выберите клиента для записи", true);
+            return;
+        }
+        if (Selected.IsPast)
+        {
+            SetStatus("Нельзя записать клиента на завершённое занятие", true);
+            return;
+        }
+        if (Selected.IsFull)
+        {
+            SetStatus("На занятии нет свободных мест", true);
+            return;
+        }
+        if (Selected.Bookings.Any(b => b.ClientId == SelectedClient.Id))
+        {
+            SetStatus("Клиент уже записан на это занятие", true);
+            return;
+        }
+
+        var workoutDay = Selected.StartTime.Date;
+        var hasMembership = SelectedClient.Memberships.Any(m =>
+            m.StartDate.Date <= workoutDay && m.EndDate.Date >= workoutDay);
+        if (!hasMembership)
+        {
+            SetStatus("У клиента нет действующего абонемента на дату занятия", true);
+            return;
+        }
+
+        var workoutId = Selected.Id;
+        var clientId = SelectedClient.Id;
+        var clientName = SelectedClient.FullName;
+        var ok = TryExecute(() =>
+        {
+            using var uow = new UnitOfWork();
+            uow.Bookings.Add(new Booking { ClientId = clientId, WorkoutId = workoutId });
+            uow.Save();
+        }, "Не удалось записать клиента");
+
+        if (!ok) return;
+        Load(workoutId);
+        SetStatus($"Клиент «{clientName}» записан");
+    }
+
+    private void CancelBooking(ParticipantItem participant)
+    {
+        if (Selected == null) return;
+        var workoutId = Selected.Id;
+        var name = participant.FullName;
+        var ok = TryExecute(() =>
+        {
+            using var uow = new UnitOfWork();
+            var booking = uow.Bookings.GetAll().First(b => b.Id == participant.BookingId);
+            uow.Bookings.Remove(booking);
+            uow.Save();
+        }, "Не удалось отменить запись");
+
+        if (!ok) return;
+        Load(workoutId);
+        SetStatus($"Запись клиента «{name}» отменена");
+    }
+
+    private bool FilterWorkout(object item)
+    {
+        if (item is not Workout workout) return false;
+
+        var search = SearchText.Trim();
+        if (search.Length > 0 &&
+            !workout.Title.Contains(search, StringComparison.OrdinalIgnoreCase) &&
+            !workout.TrainerName.Contains(search, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var now = DateTime.Now;
+        return PeriodFilter switch
+        {
+            "Сегодня" => workout.StartTime.Date == DateTime.Today,
+            "Предстоящие" => workout.StartTime >= now,
+            "Прошедшие" => workout.StartTime < now,
+            _ => true
+        };
+    }
+
+    private void RefreshFilter()
+    {
+        WorkoutsView.Refresh();
+        OnPropertyChanged(nameof(IsListEmpty));
     }
 }

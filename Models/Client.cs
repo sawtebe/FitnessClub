@@ -17,6 +17,8 @@ public class Client
 
     public bool HasActiveMembership => ActiveMembership != null;
 
+    public override string ToString() => FullName;
+
     public string MembershipInfo => ActiveMembership is { } m
         ? $"{m.MembershipType?.Name ?? "Абонемент"} до {m.EndDate:dd.MM.yyyy}"
         : "нет абонемента";
