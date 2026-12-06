@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore local tools
+        run: dotnet tool restore
+
+      - name: Restore packages
+        run: dotnet restore FitnessClub.csproj
+
+      - name: Build (Release)
+        run: dotnet build FitnessClub.csproj -c Release --no-restore
+
+      - name: Check EF Core model changes
+        run: dotnet ef migrations has-pending-model-changes --project FitnessClub.csproj --configuration Release --no-build
+
+      - name: Apply migrations to a clean database
+        shell: pwsh
+        run: |
+          $db = "bin/Release/net8.0-windows/fitness.db"
+          Remove-Item "$db*" -ErrorAction SilentlyContinue
+          dotnet ef database update --project FitnessClub.csproj --configuration Release --no-build
+          if (-not (Test-Path $db)) { throw "Database was not created by migrations." }
+          Remove-Item "$db*" -ErrorAction SilentlyContinue
+
+      - name: Publish
+        run: dotnet publish FitnessClub.csproj -c Release -o publish
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitnessClub-win64
+          path: publish
