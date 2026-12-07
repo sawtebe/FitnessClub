@@ -161,7 +161,7 @@
                                         <Border Background="{StaticResource SoftBackgroundBrush}" CornerRadius="8" Padding="10" Margin="0,4">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="42"/>
+                                                    <ColumnDefinition Width="70"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>

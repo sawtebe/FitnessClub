@@ -68,13 +68,13 @@
                                 <DataTemplate>
                                     <Grid Margin="0,7">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="56"/>
+                                            <ColumnDefinition Width="76"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="52" Height="48" CornerRadius="10" Background="{StaticResource PrimaryLightBrush}">
+                                        <Border Width="72" Height="50" CornerRadius="10" Background="{StaticResource PrimaryLightBrush}">
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding DateText}" FontSize="10.5" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DateText}" FontSize="10" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
                                                 <TextBlock Text="{Binding TimeText}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
