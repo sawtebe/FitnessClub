@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
-using System.Windows.Data;
 using System.Windows.Input;
 using FitnessClub.Data;
 using FitnessClub.Models;
@@ -12,15 +11,43 @@ namespace FitnessClub.ViewModels;
 
 public class WorkoutsViewModel : PageViewModel, INavigationAware
 {
+    private static readonly CultureInfo Ru = new("ru-RU");
+
     public ObservableCollection<Workout> AllWorkouts { get; } = new();
-    public ICollectionView WorkoutsView { get; }
+    public ObservableCollection<CalendarDayItem> CalendarDays { get; } = new();
+    public ObservableCollection<Workout> DayWorkouts { get; } = new();
     public ObservableCollection<Trainer> Trainers { get; } = new();
     public ObservableCollection<Client> Clients { get; } = new();
     public ObservableCollection<ParticipantItem> Participants { get; } = new();
-    public ObservableCollection<string> PeriodFilters { get; } = new()
+
+    private DateTime _calendarMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    public string MonthTitle => Capitalize(_calendarMonth.ToString("MMMM yyyy", Ru));
+
+    private DateTime? _selectedDay;
+    public DateTime? SelectedDay
     {
-        "Все", "Сегодня", "Предстоящие", "Прошедшие"
-    };
+        get => _selectedDay;
+        private set
+        {
+            var normalized = value?.Date;
+            if (_selectedDay == normalized) return;
+            _selectedDay = normalized;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedDayTitle));
+            OnPropertyChanged(nameof(SelectedDayCaption));
+            OnPropertyChanged(nameof(IsDayEmpty));
+        }
+    }
+
+    public string SelectedDayTitle => SelectedDay is DateTime day
+        ? Capitalize(day.ToString("dddd, d MMMM", Ru))
+        : "Выберите дату";
+
+    public string SelectedDayCaption => SelectedDay is DateTime && DayWorkouts.Count > 0
+        ? $"{DayWorkouts.Count} {WorkoutsWord(DayWorkouts.Count)}"
+        : "В календаре подсвечены дни с занятиями";
+
+    public bool IsDayEmpty => SelectedDay == null || DayWorkouts.Count == 0;
 
     private Workout? _selected;
     public Workout? Selected
@@ -93,26 +120,6 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
         set => Set(ref _editCapacity, value);
     }
 
-    private string _searchText = "";
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (Set(ref _searchText, value)) RefreshFilter();
-        }
-    }
-
-    private string _periodFilter = "Все";
-    public string PeriodFilter
-    {
-        get => _periodFilter;
-        set
-        {
-            if (Set(ref _periodFilter, value)) RefreshFilter();
-        }
-    }
-
     private bool _isEditing;
     public bool IsEditing
     {
@@ -135,7 +142,6 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
     public bool HasSelectedWorkout => Selected != null;
     public bool ShowParticipants => Selected != null && !IsNewWorkout;
     public bool HasParticipants => Participants.Count > 0;
-    public bool IsListEmpty => WorkoutsView.IsEmpty;
     public string EditorTitle => IsNewWorkout ? "Новое занятие" : "Редактирование занятия";
 
     public bool CanBook => Selected != null && !Selected.IsPast && !Selected.IsFull;
@@ -155,12 +161,13 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
     public ICommand DeleteWorkoutCommand { get; }
     public ICommand BookClientCommand { get; }
     public ICommand CancelBookingCommand { get; }
+    public ICommand PreviousMonthCommand { get; }
+    public ICommand NextMonthCommand { get; }
+    public ICommand TodayCommand { get; }
+    public ICommand SelectDayCommand { get; }
 
     public WorkoutsViewModel()
     {
-        WorkoutsView = CollectionViewSource.GetDefaultView(AllWorkouts);
-        WorkoutsView.Filter = FilterWorkout;
-
         RefreshCommand = new RelayCommand(_ =>
         {
             Load();
@@ -172,6 +179,10 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
         DeleteWorkoutCommand = new RelayCommand(_ => DeleteWorkout(), _ => Selected != null);
         BookClientCommand = new RelayCommand(_ => BookClient(), _ => CanBook);
         CancelBookingCommand = new RelayCommand<ParticipantItem>(CancelBooking);
+        PreviousMonthCommand = new RelayCommand(_ => ChangeMonth(-1));
+        NextMonthCommand = new RelayCommand(_ => ChangeMonth(1));
+        TodayCommand = new RelayCommand(_ => ShowCurrentMonth());
+        SelectDayCommand = new RelayCommand<CalendarDayItem>(SelectDay);
     }
 
     public void OnNavigatedTo() => Load();
@@ -189,12 +200,8 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
             var keepTrainerId = EditTrainer?.Id;
             var keepClientId = SelectedClient?.Id;
 
-            var ordered = workouts.Where(w => w.StartTime >= DateTime.Now).OrderBy(w => w.StartTime)
-                .Concat(workouts.Where(w => w.StartTime < DateTime.Now).OrderByDescending(w => w.StartTime))
-                .ToList();
-
             AllWorkouts.Clear();
-            foreach (var w in ordered) AllWorkouts.Add(w);
+            foreach (var w in workouts.OrderBy(w => w.StartTime)) AllWorkouts.Add(w);
 
             Trainers.Clear();
             foreach (var t in trainers) Trainers.Add(t);
@@ -207,16 +214,143 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
             if (keepClientId is int clientId)
                 SelectedClient = Clients.FirstOrDefault(c => c.Id == clientId);
 
-            RefreshFilter();
-            if (keepWorkoutId is int workoutId) SelectById(workoutId);
+            Workout? keepWorkout = null;
+            if (keepWorkoutId is int workoutId)
+            {
+                keepWorkout = AllWorkouts.FirstOrDefault(w => w.Id == workoutId);
+                if (keepWorkout != null)
+                {
+                    _calendarMonth = new DateTime(keepWorkout.StartTime.Year, keepWorkout.StartTime.Month, 1);
+                    SelectedDay = keepWorkout.StartTime.Date;
+                }
+            }
+
+            EnsureDaySelection();
+            OnPropertyChanged(nameof(MonthTitle));
+            BuildCalendar();
+            LoadDayWorkouts();
+
+            if (keepWorkout != null) Selected = keepWorkout;
             else if (!IsNewWorkout && Selected != null) Selected = null;
         }, "Не удалось загрузить расписание");
     }
 
-    private void SelectById(int id)
+    private void EnsureDaySelection()
     {
-        var workout = AllWorkouts.FirstOrDefault(w => w.Id == id);
-        if (workout != null) Selected = workout;
+        if (SelectedDay is DateTime selected &&
+            selected.Year == _calendarMonth.Year &&
+            selected.Month == _calendarMonth.Month &&
+            HasWorkoutsOn(selected))
+            return;
+
+        var today = DateTime.Today;
+        if (today.Year == _calendarMonth.Year &&
+            today.Month == _calendarMonth.Month &&
+            HasWorkoutsOn(today))
+        {
+            SelectedDay = today;
+            return;
+        }
+
+        SelectedDay = AllWorkouts
+            .Where(w => w.StartTime.Year == _calendarMonth.Year && w.StartTime.Month == _calendarMonth.Month)
+            .Select(w => w.StartTime.Date)
+            .OrderBy(d => d)
+            .Cast<DateTime?>()
+            .FirstOrDefault();
+    }
+
+    private bool HasWorkoutsOn(DateTime day) =>
+        AllWorkouts.Any(w => w.StartTime.Date == day);
+
+    private void BuildCalendar()
+    {
+        CalendarDays.Clear();
+
+        var first = new DateTime(_calendarMonth.Year, _calendarMonth.Month, 1);
+        var offset = ((int)first.DayOfWeek + 6) % 7; // неделя начинается с понедельника
+        var start = first.AddDays(-offset);
+        var today = DateTime.Today;
+        var daysInMonth = DateTime.DaysInMonth(_calendarMonth.Year, _calendarMonth.Month);
+        var weeks = (offset + daysInMonth + 6) / 7;
+
+        for (var i = 0; i < weeks * 7; i++)
+        {
+            var date = start.AddDays(i);
+            var isCurrentMonth = date.Year == _calendarMonth.Year && date.Month == _calendarMonth.Month;
+
+            CalendarDays.Add(new CalendarDayItem
+            {
+                Date = date,
+                WorkoutCount = isCurrentMonth
+                    ? AllWorkouts.Count(w => w.StartTime.Date == date)
+                    : 0,
+                IsCurrentMonth = isCurrentMonth,
+                IsToday = date == today,
+                IsSelected = isCurrentMonth && SelectedDay == date
+            });
+        }
+    }
+
+    private void LoadDayWorkouts()
+    {
+        DayWorkouts.Clear();
+        if (SelectedDay is DateTime day)
+        {
+            foreach (var workout in AllWorkouts
+                         .Where(w => w.StartTime.Date == day)
+                         .OrderBy(w => w.StartTime))
+                DayWorkouts.Add(workout);
+        }
+
+        OnPropertyChanged(nameof(IsDayEmpty));
+        OnPropertyChanged(nameof(SelectedDayCaption));
+    }
+
+    private void SelectDay(CalendarDayItem day)
+    {
+        if (!day.IsCurrentMonth || !day.HasWorkouts) return;
+
+        if (Selected != null && Selected.StartTime.Date != day.Date)
+            CloseSelection();
+
+        SelectedDay = day.Date;
+        BuildCalendar();
+        LoadDayWorkouts();
+        ClearStatus();
+    }
+
+    private void ChangeMonth(int offset)
+    {
+        _calendarMonth = _calendarMonth.AddMonths(offset);
+        CloseSelection();
+        SelectedDay = null;
+        OnPropertyChanged(nameof(MonthTitle));
+        EnsureDaySelection();
+        BuildCalendar();
+        LoadDayWorkouts();
+        ClearStatus();
+    }
+
+    private void ShowCurrentMonth()
+    {
+        _calendarMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        CloseSelection();
+        SelectedDay = null;
+        OnPropertyChanged(nameof(MonthTitle));
+        EnsureDaySelection();
+        BuildCalendar();
+        LoadDayWorkouts();
+        ClearStatus();
+    }
+
+    private void CloseSelection()
+    {
+        Selected = null;
+        IsEditing = false;
+        IsNewWorkout = false;
+        Participants.Clear();
+        OnPropertyChanged(nameof(HasParticipants));
     }
 
     private void LoadParticipants(Workout workout)
@@ -245,7 +379,7 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
         Selected = null;
         EditTitle = "";
         EditTrainer = Trainers.FirstOrDefault();
-        EditDate = DateTime.Today;
+        EditDate = SelectedDay ?? DateTime.Today;
         EditTime = "18:00";
         EditCapacity = "10";
         SelectedClient = null;
@@ -335,7 +469,7 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
         Selected = null;
         EditTitle = "";
         EditTrainer = null;
-        EditDate = DateTime.Today;
+        EditDate = SelectedDay ?? DateTime.Today;
         EditTime = "18:00";
         EditCapacity = "10";
         Participants.Clear();
@@ -440,29 +574,15 @@ public class WorkoutsViewModel : PageViewModel, INavigationAware
         SetStatus($"Запись клиента «{name}» отменена");
     }
 
-    private bool FilterWorkout(object item)
+    private static string Capitalize(string text) =>
+        string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], Ru) + text[1..];
+
+    private static string WorkoutsWord(int count)
     {
-        if (item is not Workout workout) return false;
-
-        var search = SearchText.Trim();
-        if (search.Length > 0 &&
-            !workout.Title.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-            !workout.TrainerName.Contains(search, StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var now = DateTime.Now;
-        return PeriodFilter switch
-        {
-            "Сегодня" => workout.StartTime.Date == DateTime.Today,
-            "Предстоящие" => workout.StartTime >= now,
-            "Прошедшие" => workout.StartTime < now,
-            _ => true
-        };
-    }
-
-    private void RefreshFilter()
-    {
-        WorkoutsView.Refresh();
-        OnPropertyChanged(nameof(IsListEmpty));
+        var mod10 = count % 10;
+        var mod100 = count % 100;
+        if (mod10 == 1 && mod100 != 11) return "занятие";
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "занятия";
+        return "занятий";
     }
 }
