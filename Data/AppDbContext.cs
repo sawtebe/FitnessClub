@@ -6,10 +6,22 @@ namespace FitnessClub.Data;
 
 public class AppDbContext : DbContext
 {
-    // Файл БД всегда лежит рядом со сборкой приложения, независимо от текущего каталога.
-    // Путь одинаков и для запущенного приложения, и для команд dotnet ef.
-    public static string DatabasePath => Path.Combine(
-        Path.GetDirectoryName(typeof(AppDbContext).Assembly.Location)!, "fitness.db");
+    // В режиме разработки база лежит в корне проекта (рядом с .csproj), а не в bin.
+    // В опубликованной сборке корень проекта не найден, поэтому используется каталог приложения.
+    public static string DatabasePath => Path.Combine(FindStorageDirectory(), "fitness.db");
+
+    private static string FindStorageDirectory()
+    {
+        var assemblyDirectory = Path.GetDirectoryName(typeof(AppDbContext).Assembly.Location)!;
+        var directory = new DirectoryInfo(assemblyDirectory);
+        while (directory != null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "FitnessClub.csproj")))
+                return directory.FullName;
+            directory = directory.Parent;
+        }
+        return assemblyDirectory;
+    }
 
     public AppDbContext() { }
 

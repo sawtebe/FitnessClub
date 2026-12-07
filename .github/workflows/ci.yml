@@ -38,7 +38,7 @@ jobs:
       - name: Apply migrations to a clean database
         shell: pwsh
         run: |
-          $db = "bin/Release/net8.0-windows/fitness.db"
+          $db = "fitness.db"
           Remove-Item "$db*" -ErrorAction SilentlyContinue
           dotnet ef database update --project FitnessClub.csproj --configuration Release --no-build
           if (-not (Test-Path $db)) { throw "Database was not created by migrations." }
