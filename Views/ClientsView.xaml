@@ -66,7 +66,7 @@
                         <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding ClientsView}"
                                   SelectedItem="{Binding Selected}">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="Клиент" Width="*">
+                                <DataGridTemplateColumn Header="Клиент" Width="*" MinWidth="210">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
@@ -83,7 +83,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Абонемент" Binding="{Binding MembershipInfo}" Width="210">
+                                <DataGridTextColumn Header="Абонемент" Binding="{Binding MembershipInfo}" Width="210" MinWidth="170">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="FontSize" Value="12"/>
@@ -92,7 +92,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTemplateColumn Header="Статус" Width="130">
+                                <DataGridTemplateColumn Header="Статус" Width="130" MinWidth="110">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border>
